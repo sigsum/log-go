@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"sigsum.org/log-go/internal/witness"
+	"sigsum.org/sigsum-go/v2/pkg/checkpoint"
 	"sigsum.org/sigsum-go/v2/pkg/policy"
 	"sigsum.org/sigsum-go/v2/pkg/types"
 )
@@ -17,6 +18,7 @@ type StateManager interface {
 	SignedTreeHead() types.SignedTreeHead
 	// Currently published tree.
 	CosignedTreeHead() types.CosignedTreeHead
+	Checkpoint() checkpoint.Checkpoint
 
 	// Run periodically rotates the node's tree heads and queries witnesses.
 	Run(context.Context, *policy.Policy, time.Duration, witness.WitnessMetrics, *http.Client)

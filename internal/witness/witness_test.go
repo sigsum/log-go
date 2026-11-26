@@ -58,7 +58,7 @@ func TestWitnessEmpty(t *testing.T) {
 	log.EXPECT().GetConsistencyProof(gomock.Any(), Ptr(gomock.Eq(requests.ConsistencyProof{OldSize: 0, NewSize: 5}))).Return(types.ConsistencyProof{}, nil)
 	cli.EXPECT().AddCheckpoint(gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, req requests.AddCheckpoint) ([]checkpoint.CosignatureLine, error) {
-			if req.OldSize != 0 || req.Checkpoint != cp {
+			if req.OldSize != 0 || !req.Checkpoint.Equal(&cp) {
 				t.Fatalf("unexpected add tree head req, got: %v", req)
 			}
 			return mustCosign(t, witnessSigner, &req.Checkpoint, testTimestamp), nil
@@ -68,8 +68,8 @@ func TestWitnessEmpty(t *testing.T) {
 	if err != nil {
 		t.Fatalf("getCosignature failed: %v", err)
 	}
-	if i.cs.Timestamp != testTimestamp {
-		t.Errorf("unexpected timestamp, got %d, want: %d", i.cs.Timestamp, testTimestamp)
+	if i.csl.Timestamp != testTimestamp {
+		t.Errorf("unexpected timestamp, got %d, want: %d", i.csl.Timestamp, testTimestamp)
 	}
 }
 
@@ -90,14 +90,14 @@ func TestWitnessBadSize(t *testing.T) {
 		types.ConsistencyProof{Path: []crypto.Hash{crypto.Hash{}}}, nil)
 	cli.EXPECT().AddCheckpoint(gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, req requests.AddCheckpoint) ([]checkpoint.CosignatureLine, error) {
-			if req.OldSize != 0 || req.Checkpoint != cp || len(req.Proof.Path) != 0 {
+			if req.OldSize != 0 || !req.Checkpoint.Equal(&cp) || len(req.Proof.Path) != 0 {
 				t.Fatalf("unexpected add tree head req, got: %v", req)
 			}
 			return nil, api.ErrConflict.WithOldSize(2)
 		})
 	cli.EXPECT().AddCheckpoint(gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, req requests.AddCheckpoint) ([]checkpoint.CosignatureLine, error) {
-			if req.OldSize != 2 || req.Checkpoint != cp || len(req.Proof.Path) != 1 {
+			if req.OldSize != 2 || !req.Checkpoint.Equal(&cp) || len(req.Proof.Path) != 1 {
 				t.Fatalf("unexpected add tree head req, got: %v", req)
 			}
 			return mustCosign(t, witnessSigner, &req.Checkpoint, testTimestamp), nil
@@ -107,8 +107,8 @@ func TestWitnessBadSize(t *testing.T) {
 	if err != nil {
 		t.Fatalf("getCosignature failed: %v", err)
 	}
-	if i.cs.Timestamp != testTimestamp {
-		t.Errorf("unexpected timestamp, got %d, want: %d", i.cs.Timestamp, testTimestamp)
+	if i.csl.Timestamp != testTimestamp {
+		t.Errorf("unexpected timestamp, got %d, want: %d", i.csl.Timestamp, testTimestamp)
 	}
 }
 
@@ -140,14 +140,14 @@ func TestGetCosignatures(t *testing.T) {
 	// First witness needs size query.
 	cli1.EXPECT().AddCheckpoint(gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, req requests.AddCheckpoint) ([]checkpoint.CosignatureLine, error) {
-			if req.OldSize != 0 || req.Checkpoint != cp || len(req.Proof.Path) != 0 {
+			if req.OldSize != 0 || !req.Checkpoint.Equal(&cp) || len(req.Proof.Path) != 0 {
 				t.Fatalf("unexpected add tree head req, got: %v", req)
 			}
 			return nil, api.ErrConflict.WithOldSize(2)
 		})
 	cli1.EXPECT().AddCheckpoint(gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, req requests.AddCheckpoint) ([]checkpoint.CosignatureLine, error) {
-			if req.OldSize != 2 || req.Checkpoint != cp || len(req.Proof.Path) != 1 {
+			if req.OldSize != 2 || !req.Checkpoint.Equal(&cp) || len(req.Proof.Path) != 1 {
 				t.Fatalf("unexpected add tree head req, got: %v", req)
 			}
 			return mustCosign(t, signer1, &req.Checkpoint, testTimestamp), nil
@@ -155,7 +155,7 @@ func TestGetCosignatures(t *testing.T) {
 	// Second witness fails.
 	cli2.EXPECT().AddCheckpoint(gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, req requests.AddCheckpoint) ([]checkpoint.CosignatureLine, error) {
-			if req.OldSize != 0 || req.Checkpoint != cp || len(req.Proof.Path) != 0 {
+			if req.OldSize != 0 || !req.Checkpoint.Equal(&cp) || len(req.Proof.Path) != 0 {
 				t.Fatalf("unexpected add tree head req, got: %v", req)
 			}
 			return nil, fmt.Errorf("mock failure")
@@ -164,18 +164,21 @@ func TestGetCosignatures(t *testing.T) {
 	// Third witness succeeds with slight delay.
 	cli3.EXPECT().AddCheckpoint(gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, req requests.AddCheckpoint) ([]checkpoint.CosignatureLine, error) {
-			if req.OldSize != 0 || req.Checkpoint != cp || len(req.Proof.Path) != 0 {
+			if req.OldSize != 0 || !req.Checkpoint.Equal(&cp) || len(req.Proof.Path) != 0 {
 				t.Fatalf("unexpected add tree head req, got: %v", req)
 			}
 			time.Sleep(50 * time.Millisecond)
 			return mustCosign(t, signer3, &req.Checkpoint, testTimestamp), nil
 		})
 
-	cosignatures := collector.GetCosignatures(context.Background(),
+	cosignatures, cosignatureLines := collector.GetCosignatures(context.Background(),
 		&types.SignedTreeHead{
 			TreeHead:  cp.TreeHead,
 			Signature: cp.Signature,
 		})
+	if csLen, cslLen := len(cosignatures), len(cosignatureLines); csLen != cslLen {
+		t.Errorf("unexpected number of cosignatures, len(cs): %d, len(csl): %d", csLen, cslLen)
+	}
 	if got, want := len(cosignatures), 2; got != want {
 		t.Errorf("unexpected number of cosignatures, got: %d, want: %d", got, want)
 	}

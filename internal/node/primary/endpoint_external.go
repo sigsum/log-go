@@ -8,10 +8,11 @@ import (
 
 	"sigsum.org/log-go/internal/db"
 	"sigsum.org/sigsum-go/v2/pkg/api"
+	"sigsum.org/sigsum-go/v2/pkg/checkpoint"
 	"sigsum.org/sigsum-go/v2/pkg/crypto"
 	"sigsum.org/sigsum-go/v2/pkg/log"
 	"sigsum.org/sigsum-go/v2/pkg/requests"
-	"sigsum.org/sigsum-go/v2/pkg/submit-token"
+	token "sigsum.org/sigsum-go/v2/pkg/submit-token"
 	"sigsum.org/sigsum-go/v2/pkg/types"
 )
 
@@ -54,6 +55,10 @@ func (p Primary) AddLeaf(ctx context.Context, req requests.Leaf, t *token.Submit
 func (p Primary) GetTreeHead(_ context.Context) (types.CosignedTreeHead, error) {
 	log.Debug("handling get-tree-head request")
 	return p.Stateman.CosignedTreeHead(), nil
+}
+
+func (p Primary) Checkpoint(_ context.Context) (checkpoint.Checkpoint, error) {
+	return checkpoint.Checkpoint{}, nil
 }
 
 func (p Primary) GetConsistencyProof(ctx context.Context, req requests.ConsistencyProof) (types.ConsistencyProof, error) {

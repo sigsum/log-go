@@ -12,6 +12,7 @@ import (
 
 	gomock "github.com/golang/mock/gomock"
 	witness "sigsum.org/log-go/internal/witness"
+	"sigsum.org/sigsum-go/v2/pkg/checkpoint"
 	policy "sigsum.org/sigsum-go/v2/pkg/policy"
 	types "sigsum.org/sigsum-go/v2/pkg/types"
 )
@@ -77,4 +78,18 @@ func (m *MockStateManager) SignedTreeHead() types.SignedTreeHead {
 func (mr *MockStateManagerMockRecorder) SignedTreeHead() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SignedTreeHead", reflect.TypeOf((*MockStateManager)(nil).SignedTreeHead))
+}
+
+// Checkpoint mocks base method.
+func (m *MockStateManager) Checkpoint() checkpoint.Checkpoint {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Checkpoint")
+	ret0, _ := ret[0].(checkpoint.Checkpoint)
+	return ret0
+}
+
+// Checkpoint indicates an expected call of Checkpoint.
+func (mr *MockStateManagerMockRecorder) Checkpoint() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Checkpoint", reflect.TypeOf((*MockStateManager)(nil).Checkpoint))
 }

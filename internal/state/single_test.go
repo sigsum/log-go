@@ -119,6 +119,8 @@ func TestRotate(t *testing.T) {
 	signerErr := TestSigner{lPub, crypto.Ed25519Signature{}, fmt.Errorf("err")}
 
 	wKeyHash := crypto.HashBytes(wPub[:])
+	wKeyName := types.SigsumCheckpointOrigin(&wPub)
+	wKeyId := checkpoint.NewKeyId(wKeyName, checkpoint.SigTypeCosignature, &wPub)
 	origin := types.SigsumCheckpointOrigin(&lPub)
 
 	for _, table := range []struct {
@@ -167,11 +169,20 @@ func TestRotate(t *testing.T) {
 				return nil
 			},
 		}
-		err := sm.rotate(context.Background(), &nth, func(_ context.Context, sth *types.SignedTreeHead) map[crypto.Hash]checkpoint.Cosignature {
+		err := sm.rotate(context.Background(), &nth, func(_ context.Context, sth *types.SignedTreeHead) (map[crypto.Hash]checkpoint.Cosignature, map[checkpoint.KeyId]checkpoint.CosignatureLine) {
 			if !table.withCosignature {
-				return nil
+				return nil, nil
 			}
-			return map[crypto.Hash]checkpoint.Cosignature{wKeyHash: mustCosign(t, wSigner, &sth.TreeHead, origin)}
+			cs := mustCosign(t, wSigner, &sth.TreeHead, origin)
+			return map[crypto.Hash]checkpoint.Cosignature{
+				wKeyHash: cs,
+			}, map[checkpoint.KeyId]checkpoint.CosignatureLine{
+				wKeyId: {
+					KeyName:     wKeyName,
+					KeyId:       wKeyId,
+					Cosignature: cs,
+				},
+			}
 		})
 		// Expect error only for signature failures
 		if table.signErr {

@@ -619,5 +619,5 @@ sigs.k8s.io/yaml v1.6.0 h1:G8fkbMSAFqgEFgh4b1wmtzDnioxFCUgTZhlbj5P9QYs=
 sigs.k8s.io/yaml v1.6.0/go.mod h1:796bPqUfzR/0jLAl6XjHl3Ck7MiyVv8dbTdyT3/pMf4=
 sigsum.org/sigsum-go v1.0.0 h1:cLoHBXc3MDgTxT2SvdwssMfMAhqRcaWs6/9B6Vxd4/I=
 sigsum.org/sigsum-go v1.0.0/go.mod h1:Lcpi31RdscnpI0IzM2IetY2bYTvG6dXeFPBRmg3+ktc=
-sigsum.org/sigsum-go/v2 v2.0.0-dev.2 h1:fDbzmjjHKsNnS4Ei3XBsXNWtJSKdlDyEOSLD0o77KnU=
-sigsum.org/sigsum-go/v2 v2.0.0-dev.2/go.mod h1:W9wj+nR392NHKit296SMa3k7gghs6xfwsPc3HoZ0PRw=
+sigsum.org/sigsum-go/v2 v2.0.0-dev.2.0.20261130215255-8b06dfc17fd3 h1:hCLN1PPh8QCxMdUdoUoq3VMVGWl90jjBm7Bkww/DTGQ=
+sigsum.org/sigsum-go/v2 v2.0.0-dev.2.0.20261130215255-8b06dfc17fd3/go.mod h1:W9wj+nR392NHKit296SMa3k7gghs6xfwsPc3HoZ0PRw=

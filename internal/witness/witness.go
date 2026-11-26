@@ -52,7 +52,7 @@ func newWitness(w *policy.Entity, httpClient *http.Client) *witness {
 // Pack key hash and cosignature together, so they can be sent over a channel.
 type cosignatureItem struct {
 	keyHash crypto.Hash
-	cs      checkpoint.Cosignature
+	csl     checkpoint.CosignatureLine
 	retried bool          // true if a 409 retry occurred
 	latency time.Duration // time to collect cosignature (including up to one 409 retry)
 }
@@ -73,12 +73,12 @@ func (w *witness) getCosignature(ctx context.Context, cp *checkpoint.Checkpoint,
 			Checkpoint: *cp,
 		})
 		if err == nil {
-			cs, err := cp.VerifyCosignatureByKey(signatures, &w.entity.PublicKey)
+			csl, err := cp.VerifyCosignatureByKey(signatures, &w.entity.PublicKey)
 			if err != nil {
 				return cosignatureItem{retried: freshOldSize}, err
 			}
 			w.prevSize = cp.Size
-			return cosignatureItem{keyHash: w.keyHash, cs: cs, retried: freshOldSize}, nil
+			return cosignatureItem{keyHash: w.keyHash, csl: csl, retried: freshOldSize}, nil
 		}
 		// Retry only once.
 		if freshOldSize {
@@ -125,7 +125,7 @@ func NewCosignatureCollector(logPublicKey *crypto.Ed25519PublicKey, witnesses []
 
 // Queries all witnesses in parallel, blocks until we have result or error from each of them.
 // Must not be concurrently called.
-func (c *CosignatureCollector) GetCosignatures(ctx context.Context, sth *types.SignedTreeHead) map[crypto.Hash]checkpoint.Cosignature {
+func (c *CosignatureCollector) GetCosignatures(ctx context.Context, sth *types.SignedTreeHead) (map[crypto.Hash]checkpoint.Cosignature, map[checkpoint.KeyId]checkpoint.CosignatureLine) {
 	cp := checkpoint.Checkpoint{
 		TreeHead:  sth.TreeHead,
 		Signature: sth.Signature,
@@ -171,10 +171,12 @@ func (c *CosignatureCollector) GetCosignatures(ctx context.Context, sth *types.S
 	go func() { wg.Wait(); close(ch) }()
 
 	cosignatures := make(map[crypto.Hash]checkpoint.Cosignature)
+	cosignatureLines := make(map[checkpoint.KeyId]checkpoint.CosignatureLine)
 	recordQuorum := c.quorum != nil
 	for i := range ch {
 		// TODO: Check that cosignature timestamp is reasonable?
-		cosignatures[i.keyHash] = i.cs
+		cosignatures[i.keyHash] = i.csl.Cosignature
+		cosignatureLines[i.csl.KeyId] = i.csl
 		if recordQuorum && c.quorum(cosignatures) {
 			c.metrics.RecordQuorum(true, i.latency)
 			recordQuorum = false
@@ -183,5 +185,5 @@ func (c *CosignatureCollector) GetCosignatures(ctx context.Context, sth *types.S
 	if recordQuorum {
 		c.metrics.RecordQuorum(false, 0)
 	}
-	return cosignatures
+	return cosignatures, cosignatureLines
 }

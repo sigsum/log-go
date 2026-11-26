@@ -29,6 +29,7 @@ type StateManagerSingle struct {
 	sync.RWMutex
 	signedTreeHead   types.SignedTreeHead
 	cosignedTreeHead types.CosignedTreeHead
+	checkpoint       checkpoint.Checkpoint
 }
 
 // NewStateManagerSingle() sets up a new state manager, in particular its
@@ -90,6 +91,7 @@ func NewStateManagerSingle(primary PrimaryTree, signer crypto.Signer, timeout ti
 		// No cosignatures available at startup.
 		signedTreeHead:   sth,
 		cosignedTreeHead: types.CosignedTreeHead{SignedTreeHead: sth},
+		checkpoint:       checkpoint.Checkpoint{},
 	}, nil
 }
 
@@ -103,6 +105,12 @@ func (sm *StateManagerSingle) CosignedTreeHead() types.CosignedTreeHead {
 	sm.RLock()
 	defer sm.RUnlock()
 	return sm.cosignedTreeHead
+}
+
+func (sm *StateManagerSingle) Checkpoint() checkpoint.Checkpoint {
+	sm.RLock()
+	defer sm.RUnlock()
+	return sm.checkpoint
 }
 
 func (sm *StateManagerSingle) Run(ctx context.Context, p *policy.Policy, interval time.Duration, metrics witness.WitnessMetrics, httpClient *http.Client) {
@@ -135,14 +143,14 @@ func (sm *StateManagerSingle) Run(ctx context.Context, p *policy.Policy, interva
 }
 
 func (sm *StateManagerSingle) rotate(ctx context.Context, nextTH *merkle.TreeHead,
-	getCosignatures func(context.Context, *types.SignedTreeHead) map[crypto.Hash]checkpoint.Cosignature) error {
+	getCosignatures func(context.Context, *types.SignedTreeHead) (map[crypto.Hash]checkpoint.Cosignature, map[checkpoint.KeyId]checkpoint.CosignatureLine)) error {
 	nextSTH, err := sm.signTreeHead(nextTH)
 	if err != nil {
 		return err
 	}
 
 	// Blocks (with no locks held), potentially until context times out.
-	cosignatures := getCosignatures(ctx, &nextSTH)
+	cosignatures, cosignatureLines := getCosignatures(ctx, &nextSTH)
 
 	sm.Lock()
 	defer sm.Unlock()
@@ -151,6 +159,15 @@ func (sm *StateManagerSingle) rotate(ctx context.Context, nextTH *merkle.TreeHea
 	sm.cosignedTreeHead = types.CosignedTreeHead{
 		SignedTreeHead: nextSTH,
 		Cosignatures:   cosignatures,
+	}
+
+	logOrigin := types.SigsumCheckpointOrigin(&sm.publicKey)
+	sm.checkpoint = checkpoint.Checkpoint{
+		TreeHead:     nextSTH.TreeHead,
+		Signature:    nextSTH.Signature,
+		Origin:       logOrigin,
+		KeyId:        checkpoint.NewLogKeyId(logOrigin, (*crypto.Ed25519PublicKey)(sm.publicKey[:])),
+		Cosignatures: cosignatureLines,
 	}
 	return nil
 }
