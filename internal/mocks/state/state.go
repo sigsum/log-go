@@ -78,3 +78,17 @@ func (mr *MockStateManagerMockRecorder) SignedTreeHead() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SignedTreeHead", reflect.TypeOf((*MockStateManager)(nil).SignedTreeHead))
 }
+
+// Checkpoint mocks base method.
+func (m *MockStateManager) CosignedCheckpoint() witness.CosignedCheckpoint {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CosignedCheckpoint")
+	ret0, _ := ret[0].(witness.CosignedCheckpoint)
+	return ret0
+}
+
+// Checkpoint indicates an expected call of Checkpoint.
+func (mr *MockStateManagerMockRecorder) CosignedCheckpoint() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Checkpoint", reflect.TypeOf((*MockStateManager)(nil).CosignedCheckpoint))
+}

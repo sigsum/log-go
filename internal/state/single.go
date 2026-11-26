@@ -27,8 +27,8 @@ type StateManagerSingle struct {
 
 	// Lock-protected access to tree heads. All endpoints are readers.
 	sync.RWMutex
-	signedTreeHead   types.SignedTreeHead
-	cosignedTreeHead types.CosignedTreeHead
+	signedTreeHead     types.SignedTreeHead
+	cosignedCheckpoint witness.CosignedCheckpoint
 }
 
 // NewStateManagerSingle() sets up a new state manager, in particular its
@@ -88,8 +88,7 @@ func NewStateManagerSingle(primary PrimaryTree, signer crypto.Signer, timeout ti
 			timeout:      timeout,
 		},
 		// No cosignatures available at startup.
-		signedTreeHead:   sth,
-		cosignedTreeHead: types.CosignedTreeHead{SignedTreeHead: sth},
+		signedTreeHead: sth,
 	}, nil
 }
 
@@ -100,9 +99,24 @@ func (sm *StateManagerSingle) SignedTreeHead() types.SignedTreeHead {
 }
 
 func (sm *StateManagerSingle) CosignedTreeHead() types.CosignedTreeHead {
+	cosignedCheckpoint := sm.CosignedCheckpoint()
+	cth := types.CosignedTreeHead{
+		TreeHead:     cosignedCheckpoint.TreeHead,
+		Signature:    cosignedCheckpoint.Signature,
+		Cosignatures: make(map[crypto.Hash]checkpoint.Cosignature),
+	}
+	for keyHash, csl := range cosignedCheckpoint.Cosignatures {
+		// TODO when we have other cosignature types, then this shall
+		// collect only Ed25519Signature
+		cth.Cosignatures[keyHash] = csl.Cosignature
+	}
+	return cth
+}
+
+func (sm *StateManagerSingle) CosignedCheckpoint() witness.CosignedCheckpoint {
 	sm.RLock()
 	defer sm.RUnlock()
-	return sm.cosignedTreeHead
+	return sm.cosignedCheckpoint
 }
 
 func (sm *StateManagerSingle) Run(ctx context.Context, p *policy.Policy, interval time.Duration, metrics witness.WitnessMetrics, httpClient *http.Client) {
@@ -135,7 +149,7 @@ func (sm *StateManagerSingle) Run(ctx context.Context, p *policy.Policy, interva
 }
 
 func (sm *StateManagerSingle) rotate(ctx context.Context, nextTH *merkle.TreeHead,
-	getCosignatures func(context.Context, *types.SignedTreeHead) map[crypto.Hash]checkpoint.Cosignature) error {
+	getCosignatures func(context.Context, *types.SignedTreeHead) map[crypto.Hash]checkpoint.CosignatureLine) error {
 	nextSTH, err := sm.signTreeHead(nextTH)
 	if err != nil {
 		return err
@@ -147,10 +161,16 @@ func (sm *StateManagerSingle) rotate(ctx context.Context, nextTH *merkle.TreeHea
 	sm.Lock()
 	defer sm.Unlock()
 
-	log.Debug("rotating cosigned tree head: previous size %d, new size %d", sm.cosignedTreeHead.Size, nextSTH.Size)
-	sm.cosignedTreeHead = types.CosignedTreeHead{
-		SignedTreeHead: nextSTH,
-		Cosignatures:   cosignatures,
+	log.Debug("rotating cosigned checkpoint: previous size %d, new size %d, cosignature count %d", sm.signedTreeHead.Size, nextSTH.Size, len(cosignatures))
+	logOrigin := types.SigsumCheckpointOrigin(&sm.publicKey)
+	sm.cosignedCheckpoint = witness.CosignedCheckpoint{
+		Checkpoint: checkpoint.Checkpoint{
+			TreeHead:  nextSTH.TreeHead,
+			Origin:    logOrigin,
+			Signature: nextSTH.Signature,
+			KeyId:     checkpoint.NewLogKeyId(logOrigin, (*crypto.Ed25519PublicKey)(sm.publicKey[:])),
+		},
+		Cosignatures: cosignatures,
 	}
 	return nil
 }
@@ -159,7 +179,7 @@ func newQuorumFunc(p *policy.Policy) witness.QuorumPredicate {
 	if p.ProcessQuorum(cosignatureQuorumProcessor{}) {
 		return nil // quorum none
 	}
-	return func(cosignatures map[crypto.Hash]checkpoint.Cosignature) bool {
+	return func(cosignatures map[crypto.Hash]checkpoint.CosignatureLine) bool {
 		processor := cosignatureQuorumProcessor{present: cosignatures}
 		return p.ProcessQuorum(processor)
 	}
@@ -167,7 +187,7 @@ func newQuorumFunc(p *policy.Policy) witness.QuorumPredicate {
 
 // Implements policy.Processor[bool]
 type cosignatureQuorumProcessor struct {
-	present map[crypto.Hash]checkpoint.Cosignature
+	present map[crypto.Hash]checkpoint.CosignatureLine
 }
 
 func (p cosignatureQuorumProcessor) ProcessWitness(kh crypto.Hash) bool {

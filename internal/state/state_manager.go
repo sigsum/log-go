@@ -17,6 +17,7 @@ type StateManager interface {
 	SignedTreeHead() types.SignedTreeHead
 	// Currently published tree.
 	CosignedTreeHead() types.CosignedTreeHead
+	CosignedCheckpoint() witness.CosignedCheckpoint
 
 	// Run periodically rotates the node's tree heads and queries witnesses.
 	Run(context.Context, *policy.Policy, time.Duration, witness.WitnessMetrics, *http.Client)
