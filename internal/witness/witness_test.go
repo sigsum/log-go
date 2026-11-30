@@ -14,6 +14,7 @@ import (
 	"sigsum.org/sigsum-go/v2/pkg/api"
 	"sigsum.org/sigsum-go/v2/pkg/checkpoint"
 	"sigsum.org/sigsum-go/v2/pkg/crypto"
+	"sigsum.org/sigsum-go/v2/pkg/merkle"
 	"sigsum.org/sigsum-go/v2/pkg/mocks/mockapi"
 	"sigsum.org/sigsum-go/v2/pkg/policy"
 	"sigsum.org/sigsum-go/v2/pkg/requests"
@@ -170,7 +171,11 @@ func TestGetCosignatures(t *testing.T) {
 			return mustCosign(t, signer3, &req.Checkpoint, testTimestamp), nil
 		})
 
-	cosignatures := collector.GetCosignatures(context.Background(), &cp.SignedTreeHead)
+	cosignatures := collector.GetCosignatures(context.Background(),
+		&types.SignedTreeHead{
+			TreeHead:  cp.TreeHead,
+			Signature: cp.Signature,
+		})
 	if got, want := len(cosignatures), 2; got != want {
 		t.Errorf("unexpected number of cosignatures, got: %d, want: %d", got, want)
 	}
@@ -198,7 +203,7 @@ func mustCosign(t *testing.T, s *crypto.Ed25519Signer, cp *checkpoint.Checkpoint
 		checkpoint.CosignatureLine{
 			KeyName: keyName,
 			KeyId:   checkpoint.NewWitnessKeyId(keyName, &publicKey),
-			Cosignature: types.Cosignature{
+			Cosignature: checkpoint.Cosignature{
 				Timestamp: cs.Timestamp,
 				Signature: cs.Signature,
 			},
@@ -209,8 +214,7 @@ func mustCosign(t *testing.T, s *crypto.Ed25519Signer, cp *checkpoint.Checkpoint
 func mustSignTreehead(t *testing.T,
 	signer *crypto.Ed25519Signer, size uint64) checkpoint.Checkpoint {
 	t.Helper()
-	th := types.TreeHead{Size: size}
-	sth, err := th.Sign(signer)
+	sth, err := types.SignTreeHead(signer, &merkle.TreeHead{Size: size})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,8 +222,9 @@ func mustSignTreehead(t *testing.T,
 	origin := types.SigsumCheckpointOrigin(&pub)
 
 	return checkpoint.Checkpoint{
-		SignedTreeHead: sth,
-		Origin:         origin,
-		KeyId:          checkpoint.NewLogKeyId(origin, &pub),
+		TreeHead:  sth.TreeHead,
+		Signature: sth.Signature,
+		Origin:    origin,
+		KeyId:     checkpoint.NewLogKeyId(origin, &pub),
 	}
 }

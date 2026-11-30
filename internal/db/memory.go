@@ -59,11 +59,11 @@ func (db *MemoryDb) AddSequencedLeaves(_ context.Context, leaves []types.Leaf, i
 	return nil
 }
 
-func (db *MemoryDb) GetTreeHead(_ context.Context) (types.TreeHead, error) {
+func (db *MemoryDb) GetTreeHead(_ context.Context) (merkle.TreeHead, error) {
 	db.mu.RLock()
 	defer db.mu.RUnlock()
 
-	return types.TreeHead{
+	return merkle.TreeHead{
 		Size:     uint64(db.tree.Size()),
 		RootHash: db.tree.GetRootHash(),
 	}, nil

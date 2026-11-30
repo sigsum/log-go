@@ -7,8 +7,11 @@ import (
 	"testing"
 
 	"github.com/golang/mock/gomock"
+
 	"sigsum.org/log-go/internal/mocks/db"
+
 	"sigsum.org/sigsum-go/v2/pkg/crypto"
+	"sigsum.org/sigsum-go/v2/pkg/merkle"
 	"sigsum.org/sigsum-go/v2/pkg/requests"
 	"sigsum.org/sigsum-go/v2/pkg/types"
 )
@@ -19,7 +22,7 @@ func TestInternalGetLeaves(t *testing.T) {
 	for _, table := range []struct {
 		description string
 		req         requests.Leaves
-		th          types.TreeHead
+		th          merkle.TreeHead
 		leafCount   int   // expected number of leaves
 		err         error // error from Trillian client
 		wantCode    int   // HTTP status ok
@@ -27,44 +30,44 @@ func TestInternalGetLeaves(t *testing.T) {
 		{
 			description: "invalid: bad request (StartIndex >= EndIndex)",
 			req:         requests.Leaves{StartIndex: 1, EndIndex: 1},
-			th:          types.TreeHead{Size: 2},
+			th:          merkle.TreeHead{Size: 2},
 			wantCode:    http.StatusBadRequest,
 		},
 		{
 			description: "valid: (EndIndex > current tree size)",
 			req:         requests.Leaves{StartIndex: 0, EndIndex: 3},
-			th:          types.TreeHead{Size: 2},
+			th:          merkle.TreeHead{Size: 2},
 			leafCount:   2,
 		},
 		{
 			description: "valid: StartIndex == current tree size",
 			req:         requests.Leaves{StartIndex: 2, EndIndex: 3},
-			th:          types.TreeHead{Size: 2},
+			th:          merkle.TreeHead{Size: 2},
 			wantCode:    http.StatusNotFound,
 		},
 		{
 			description: "invalid: backend failure",
 			req:         requests.Leaves{StartIndex: 0, EndIndex: 1},
-			th:          types.TreeHead{Size: 2},
+			th:          merkle.TreeHead{Size: 2},
 			err:         fmt.Errorf("something went wrong"),
 			wantCode:    http.StatusInternalServerError,
 		},
 		{
 			description: "valid: empty tree",
 			req:         requests.Leaves{StartIndex: 0, EndIndex: 1},
-			th:          types.TreeHead{Size: 0},
+			th:          merkle.TreeHead{Size: 0},
 			wantCode:    http.StatusNotFound,
 		},
 		{
 			description: "valid: three middle elements",
 			req:         requests.Leaves{StartIndex: 1, EndIndex: 4},
-			th:          types.TreeHead{Size: 5},
+			th:          merkle.TreeHead{Size: 5},
 			leafCount:   3,
 		},
 		{
 			description: "valid: one more entry than the configured MaxRange",
 			req:         requests.Leaves{StartIndex: 0, EndIndex: 4},
-			th:          types.TreeHead{Size: 5},
+			th:          merkle.TreeHead{Size: 5},
 			leafCount:   testMaxRange,
 		},
 	} {

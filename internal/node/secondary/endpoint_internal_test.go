@@ -6,9 +6,11 @@ import (
 	"testing"
 
 	"github.com/golang/mock/gomock"
+
 	"sigsum.org/log-go/internal/mocks/db"
+
 	"sigsum.org/sigsum-go/v2/pkg/crypto"
-	"sigsum.org/sigsum-go/v2/pkg/types"
+	"sigsum.org/sigsum-go/v2/pkg/merkle"
 )
 
 // TestSigner implements the signer interface.  It can be used to mock
@@ -55,7 +57,7 @@ func TestGetSecondaryTreeHead(t *testing.T) {
 			defer ctrl.Finish()
 
 			trillianClient := db.NewMockClient(ctrl)
-			trillianClient.EXPECT().GetTreeHead(gomock.Any()).Return(types.TreeHead{}, tbl.trillianTHErr)
+			trillianClient.EXPECT().GetTreeHead(gomock.Any()).Return(merkle.TreeHead{}, tbl.trillianTHErr)
 
 			signer := crypto.Signer(signer)
 			if tbl.signErr != nil {

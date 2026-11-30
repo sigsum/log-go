@@ -112,7 +112,7 @@ func TestMemoryInclusionProof(t *testing.T) {
 
 func TestMemoryconsistencyProof(t *testing.T) {
 	leaves := newLeaves(5)
-	treeHeads := []types.TreeHead{{Size: 0, RootHash: merkle.HashEmptyTree()}}
+	treeHeads := []merkle.TreeHead{{Size: 0, RootHash: merkle.HashEmptyTree()}}
 
 	db := NewMemoryDb()
 	for i, leaf := range leaves {

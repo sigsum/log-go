@@ -6,7 +6,10 @@ import (
 	"testing"
 
 	"github.com/golang/mock/gomock"
+
 	mocksDB "sigsum.org/log-go/internal/mocks/db"
+
+	"sigsum.org/sigsum-go/v2/pkg/merkle"
 	"sigsum.org/sigsum-go/v2/pkg/mocks/mockapi"
 	"sigsum.org/sigsum-go/v2/pkg/types"
 )
@@ -15,7 +18,7 @@ func TestFetchLeavesFromPrimary(t *testing.T) {
 	for _, tbl := range []struct {
 		desc string
 		// db.GetTreeHead()
-		trillianTHRet types.TreeHead
+		trillianTHRet merkle.TreeHead
 		trillianTHErr error
 		// client.GetLeaves()
 		primaryGetLeavesRet []types.Leaf
@@ -30,12 +33,12 @@ func TestFetchLeavesFromPrimary(t *testing.T) {
 		},
 		{
 			desc:                "error fetching leaves",
-			trillianTHRet:       types.TreeHead{Size: 5}, // 6-5 => 1 expected GetLeaves
+			trillianTHRet:       merkle.TreeHead{Size: 5}, // 6-5 => 1 expected GetLeaves
 			primaryGetLeavesErr: fmt.Errorf("mocked error"),
 		},
 		{
 			desc:          "error adding leaves",
-			trillianTHRet: types.TreeHead{Size: 5}, // 6-5 => 1 expected GetLeaves
+			trillianTHRet: merkle.TreeHead{Size: 5}, // 6-5 => 1 expected GetLeaves
 			primaryGetLeavesRet: []types.Leaf{
 				types.Leaf{},
 			},
@@ -43,7 +46,7 @@ func TestFetchLeavesFromPrimary(t *testing.T) {
 		},
 		{
 			desc:          "success",
-			trillianTHRet: types.TreeHead{Size: 5},
+			trillianTHRet: merkle.TreeHead{Size: 5},
 			primaryGetLeavesRet: []types.Leaf{
 				types.Leaf{},
 			},
@@ -62,7 +65,7 @@ func TestFetchLeavesFromPrimary(t *testing.T) {
 			if tbl.trillianTHErr == nil && tbl.primaryGetLeavesErr == nil && tbl.trillianAddLeavesErr == nil {
 				updatedSize := tbl.trillianTHRet.Size + uint64(len(tbl.primaryGetLeavesRet))
 				trillianClient.EXPECT().GetTreeHead(gomock.Any()).Return(
-					types.TreeHead{Size: updatedSize}, tbl.trillianTHErr)
+					merkle.TreeHead{Size: updatedSize}, tbl.trillianTHErr)
 			}
 
 			if tbl.primaryGetLeavesErr != nil || tbl.primaryGetLeavesRet != nil {

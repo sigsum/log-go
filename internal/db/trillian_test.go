@@ -13,7 +13,9 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	mocksTrillian "sigsum.org/log-go/internal/mocks/trillian"
+
 	"sigsum.org/sigsum-go/v2/pkg/crypto"
+	"sigsum.org/sigsum-go/v2/pkg/merkle"
 	"sigsum.org/sigsum-go/v2/pkg/requests"
 	"sigsum.org/sigsum-go/v2/pkg/types"
 )
@@ -112,7 +114,7 @@ func TestGetTreeHead(t *testing.T) {
 		rsp         *trillian.GetLatestSignedLogRootResponse
 		err         error
 		wantErr     bool
-		wantTh      *types.TreeHead
+		wantTh      *merkle.TreeHead
 	}{
 		{
 			description: "invalid: backend failure",
@@ -160,7 +162,7 @@ func TestGetTreeHead(t *testing.T) {
 					LogRoot: buf,
 				},
 			},
-			wantTh: &types.TreeHead{
+			wantTh: &merkle.TreeHead{
 				Size:     0,
 				RootHash: crypto.Hash{},
 			},

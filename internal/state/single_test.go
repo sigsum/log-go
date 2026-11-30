@@ -10,8 +10,12 @@ import (
 	"time"
 
 	"github.com/golang/mock/gomock"
+
 	"sigsum.org/log-go/internal/mocks/db"
+
+	"sigsum.org/sigsum-go/v2/pkg/checkpoint"
 	"sigsum.org/sigsum-go/v2/pkg/crypto"
+	"sigsum.org/sigsum-go/v2/pkg/merkle"
 	"sigsum.org/sigsum-go/v2/pkg/types"
 )
 
@@ -57,8 +61,8 @@ func TestNewStateManagerSingle(t *testing.T) {
 			}
 			defer tmpFile.Close()
 			defer os.Remove(tmpFile.Name())
-			emptyTh := types.TreeHead{RootHash: crypto.HashBytes([]byte(""))}
-			emptySth, err := emptyTh.Sign(signer)
+			emptyTh := merkle.NewEmptyTreeHead()
+			emptySth, err := types.SignTreeHead(signer, &emptyTh)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -88,7 +92,7 @@ func TestNewStateManagerSingle(t *testing.T) {
 }
 
 func TestSignedTreeHead(t *testing.T) {
-	want := types.SignedTreeHead{TreeHead: types.TreeHead{Size: 5}}
+	want := types.SignedTreeHead{TreeHead: merkle.TreeHead{Size: 5}}
 	sm := StateManagerSingle{
 		signedTreeHead: want,
 	}
@@ -98,7 +102,7 @@ func TestSignedTreeHead(t *testing.T) {
 }
 
 func TestCosignedTreeHead(t *testing.T) {
-	want := types.CosignedTreeHead{SignedTreeHead: types.SignedTreeHead{TreeHead: types.TreeHead{Size: 5}}}
+	want := types.CosignedTreeHead{SignedTreeHead: types.SignedTreeHead{TreeHead: merkle.TreeHead{Size: 5}}}
 	sm := StateManagerSingle{
 		cosignedTreeHead: want,
 	}
@@ -153,7 +157,7 @@ func TestRotate(t *testing.T) {
 			signer = lSigner
 		}
 		sth := mustSignTreehead(t, lSigner, table.signedSize)
-		nth := types.TreeHead{Size: table.nextSize}
+		nth := merkle.TreeHead{Size: table.nextSize}
 		var storedSth types.SignedTreeHead
 		sm := StateManagerSingle{
 			signer:           signer,
@@ -163,11 +167,11 @@ func TestRotate(t *testing.T) {
 				return nil
 			},
 		}
-		err := sm.rotate(context.Background(), &nth, func(_ context.Context, sth *types.SignedTreeHead) map[crypto.Hash]types.Cosignature {
+		err := sm.rotate(context.Background(), &nth, func(_ context.Context, sth *types.SignedTreeHead) map[crypto.Hash]checkpoint.Cosignature {
 			if !table.withCosignature {
 				return nil
 			}
-			return map[crypto.Hash]types.Cosignature{wKeyHash: mustCosign(t, wSigner, &sth.TreeHead, origin)}
+			return map[crypto.Hash]checkpoint.Cosignature{wKeyHash: mustCosign(t, wSigner, &sth.TreeHead, origin)}
 		})
 		// Expect error only for signature failures
 		if table.signErr {
@@ -224,9 +228,9 @@ func mustKeyPair(t *testing.T) (crypto.Ed25519PublicKey, *crypto.Ed25519Signer) 
 	return pub, signer
 }
 
-func mustCosign(t *testing.T, s crypto.Signer, th *types.TreeHead, origin string) types.Cosignature {
+func mustCosign(t *testing.T, s crypto.Signer, th *merkle.TreeHead, origin string) checkpoint.Cosignature {
 	t.Helper()
-	signature, err := th.Cosign(s, origin, testWitnessTimestamp)
+	signature, err := checkpoint.Cosign(s, origin, th, testWitnessTimestamp)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -236,8 +240,7 @@ func mustCosign(t *testing.T, s crypto.Signer, th *types.TreeHead, origin string
 func mustSignTreehead(t *testing.T,
 	signer crypto.Signer, size uint64) types.SignedTreeHead {
 	t.Helper()
-	th := types.TreeHead{Size: size}
-	sth, err := th.Sign(signer)
+	sth, err := types.SignTreeHead(signer, &merkle.TreeHead{Size: size})
 	if err != nil {
 		t.Fatal(err)
 	}
