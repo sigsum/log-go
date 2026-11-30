@@ -20,7 +20,7 @@ trap cleanup EXIT
 
 GOBIN=$(pwd)/bin go install ../cmd/sigsum-log-primary
 GOBIN=$(pwd)/bin go install ../cmd/sigsum-mktree
-GOBIN=$(pwd)/bin go install sigsum.org/sigsum-go/cmd/sigsum-key
+GOBIN=$(pwd)/bin go install sigsum.org/sigsum-go/v2/cmd/sigsum-key
 GOBIN=$(pwd)/bin go install ./mtls-witness
 
 rm -rf tmp
