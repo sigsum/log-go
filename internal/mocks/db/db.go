@@ -10,6 +10,7 @@ import (
 
 	gomock "github.com/golang/mock/gomock"
 	db "sigsum.org/log-go/internal/db"
+	merkle "sigsum.org/sigsum-go/v2/pkg/merkle"
 	requests "sigsum.org/sigsum-go/v2/pkg/requests"
 	types "sigsum.org/sigsum-go/v2/pkg/types"
 )
@@ -112,10 +113,10 @@ func (mr *MockClientMockRecorder) GetLeaves(arg0, arg1 interface{}) *gomock.Call
 }
 
 // GetTreeHead mocks base method.
-func (m *MockClient) GetTreeHead(arg0 context.Context) (types.TreeHead, error) {
+func (m *MockClient) GetTreeHead(arg0 context.Context) (merkle.TreeHead, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetTreeHead", arg0)
-	ret0, _ := ret[0].(types.TreeHead)
+	ret0, _ := ret[0].(merkle.TreeHead)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }

@@ -172,28 +172,28 @@ func (c *TrillianClient) AddSequencedLeaves(ctx context.Context, leaves []types.
 	return fmt.Errorf("giving up on adding %d leaves", len(trilLeaves))
 }
 
-func (c *TrillianClient) GetTreeHead(ctx context.Context) (types.TreeHead, error) {
+func (c *TrillianClient) GetTreeHead(ctx context.Context) (merkle.TreeHead, error) {
 	rsp, err := c.logClient.GetLatestSignedLogRoot(ctx, &trillian.GetLatestSignedLogRootRequest{
 		LogId: c.treeID,
 	})
 	if err != nil {
-		return types.TreeHead{}, fmt.Errorf("backend failure: %v", err)
+		return merkle.TreeHead{}, fmt.Errorf("backend failure: %v", err)
 	}
 	if rsp == nil {
-		return types.TreeHead{}, fmt.Errorf("no response")
+		return merkle.TreeHead{}, fmt.Errorf("no response")
 	}
 	if rsp.SignedLogRoot == nil {
-		return types.TreeHead{}, fmt.Errorf("no signed log root")
+		return merkle.TreeHead{}, fmt.Errorf("no signed log root")
 	}
 	if rsp.SignedLogRoot.LogRoot == nil {
-		return types.TreeHead{}, fmt.Errorf("no log root")
+		return merkle.TreeHead{}, fmt.Errorf("no log root")
 	}
 	var r trillianTypes.LogRootV1
 	if err := r.UnmarshalBinary(rsp.SignedLogRoot.LogRoot); err != nil {
-		return types.TreeHead{}, fmt.Errorf("no log root: unmarshal failed: %v", err)
+		return merkle.TreeHead{}, fmt.Errorf("no log root: unmarshal failed: %v", err)
 	}
 	if len(r.RootHash) != crypto.HashSize {
-		return types.TreeHead{}, fmt.Errorf("unexpected hash length: %d", len(r.RootHash))
+		return merkle.TreeHead{}, fmt.Errorf("unexpected hash length: %d", len(r.RootHash))
 	}
 	return treeHeadFromLogRoot(&r), nil
 }
@@ -288,8 +288,8 @@ func (c *TrillianClient) GetLeaves(ctx context.Context, req *requests.Leaves) ([
 	return list, nil
 }
 
-func treeHeadFromLogRoot(lr *trillianTypes.LogRootV1) types.TreeHead {
-	th := types.TreeHead{
+func treeHeadFromLogRoot(lr *trillianTypes.LogRootV1) merkle.TreeHead {
+	th := merkle.TreeHead{
 		Size: uint64(lr.TreeSize),
 	}
 	copy(th.RootHash[:], lr.RootHash)

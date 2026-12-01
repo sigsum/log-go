@@ -28,7 +28,7 @@ func (_ noMetrics) RecordCheckpointRequest(_ string, _ bool, _ error, _ time.Dur
 func (_ noMetrics) RecordQuorum(_ bool, _ time.Duration)                               {}
 
 type GetConsistencyProofFunc func(ctx context.Context, req *requests.ConsistencyProof) (types.ConsistencyProof, error)
-type QuorumPredicate func(cosignatures map[crypto.Hash]types.Cosignature) bool
+type QuorumPredicate func(cosignatures map[crypto.Hash]checkpoint.Cosignature) bool
 
 // Not concurrency safe, due to updates of prevSize.
 type witness struct {
@@ -52,7 +52,7 @@ func newWitness(w *policy.Entity, httpClient *http.Client) *witness {
 // Pack key hash and cosignature together, so they can be sent over a channel.
 type cosignatureItem struct {
 	keyHash crypto.Hash
-	cs      types.Cosignature
+	cs      checkpoint.Cosignature
 	retried bool          // true if a 409 retry occurred
 	latency time.Duration // time to collect cosignature (including up to one 409 retry)
 }
@@ -125,11 +125,12 @@ func NewCosignatureCollector(logPublicKey *crypto.Ed25519PublicKey, witnesses []
 
 // Queries all witnesses in parallel, blocks until we have result or error from each of them.
 // Must not be concurrently called.
-func (c *CosignatureCollector) GetCosignatures(ctx context.Context, sth *types.SignedTreeHead) map[crypto.Hash]types.Cosignature {
+func (c *CosignatureCollector) GetCosignatures(ctx context.Context, sth *types.SignedTreeHead) map[crypto.Hash]checkpoint.Cosignature {
 	cp := checkpoint.Checkpoint{
-		SignedTreeHead: *sth,
-		Origin:         c.origin,
-		KeyId:          c.keyId,
+		TreeHead:  sth.TreeHead,
+		Signature: sth.Signature,
+		Origin:    c.origin,
+		KeyId:     c.keyId,
 	}
 
 	wg := sync.WaitGroup{}
@@ -169,7 +170,7 @@ func (c *CosignatureCollector) GetCosignatures(ctx context.Context, sth *types.S
 	}
 	go func() { wg.Wait(); close(ch) }()
 
-	cosignatures := make(map[crypto.Hash]types.Cosignature)
+	cosignatures := make(map[crypto.Hash]checkpoint.Cosignature)
 	recordQuorum := c.quorum != nil
 	for i := range ch {
 		// TODO: Check that cosignature timestamp is reasonable?

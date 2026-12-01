@@ -8,9 +8,12 @@ import (
 	"time"
 
 	"sigsum.org/log-go/internal/witness"
+
 	"sigsum.org/sigsum-go/v2/pkg/api"
+	"sigsum.org/sigsum-go/v2/pkg/checkpoint"
 	"sigsum.org/sigsum-go/v2/pkg/crypto"
 	"sigsum.org/sigsum-go/v2/pkg/log"
+	"sigsum.org/sigsum-go/v2/pkg/merkle"
 	"sigsum.org/sigsum-go/v2/pkg/policy"
 	"sigsum.org/sigsum-go/v2/pkg/types"
 )
@@ -51,8 +54,8 @@ func NewStateManagerSingle(primary PrimaryTree, signer crypto.Signer, timeout ti
 			return nil, err
 		}
 	case StartupEmpty:
-		th := types.TreeHead{RootHash: crypto.HashBytes([]byte(""))}
-		sth, err = th.Sign(signer)
+		th := merkle.TreeHead{RootHash: crypto.HashBytes([]byte(""))}
+		sth, err = types.SignTreeHead(signer, &th)
 		if err != nil {
 			return nil, err
 		}
@@ -64,7 +67,7 @@ func NewStateManagerSingle(primary PrimaryTree, signer crypto.Signer, timeout ti
 		if err != nil {
 			return nil, err
 		}
-		sth, err = th.Sign(signer)
+		sth, err = types.SignTreeHead(signer, &th)
 		if err != nil {
 			return nil, err
 		}
@@ -131,8 +134,8 @@ func (sm *StateManagerSingle) Run(ctx context.Context, p *policy.Policy, interva
 	}
 }
 
-func (sm *StateManagerSingle) rotate(ctx context.Context, nextTH *types.TreeHead,
-	getCosignatures func(context.Context, *types.SignedTreeHead) map[crypto.Hash]types.Cosignature) error {
+func (sm *StateManagerSingle) rotate(ctx context.Context, nextTH *merkle.TreeHead,
+	getCosignatures func(context.Context, *types.SignedTreeHead) map[crypto.Hash]checkpoint.Cosignature) error {
 	nextSTH, err := sm.signTreeHead(nextTH)
 	if err != nil {
 		return err
@@ -156,7 +159,7 @@ func newQuorumFunc(p *policy.Policy) witness.QuorumPredicate {
 	if p.ProcessQuorum(cosignatureQuorumProcessor{}) {
 		return nil // quorum none
 	}
-	return func(cosignatures map[crypto.Hash]types.Cosignature) bool {
+	return func(cosignatures map[crypto.Hash]checkpoint.Cosignature) bool {
 		processor := cosignatureQuorumProcessor{present: cosignatures}
 		return p.ProcessQuorum(processor)
 	}
@@ -164,7 +167,7 @@ func newQuorumFunc(p *policy.Policy) witness.QuorumPredicate {
 
 // Implements policy.Processor[bool]
 type cosignatureQuorumProcessor struct {
-	present map[crypto.Hash]types.Cosignature
+	present map[crypto.Hash]checkpoint.Cosignature
 }
 
 func (p cosignatureQuorumProcessor) ProcessWitness(kh crypto.Hash) bool {
@@ -182,8 +185,8 @@ func (cosignatureQuorumProcessor) ProcessGroup(k int, members []bool) bool {
 	return c >= k
 }
 
-func (sm *StateManagerSingle) signTreeHead(nextTH *types.TreeHead) (types.SignedTreeHead, error) {
-	nextSTH, err := nextTH.Sign(sm.signer)
+func (sm *StateManagerSingle) signTreeHead(nextTH *merkle.TreeHead) (types.SignedTreeHead, error) {
+	nextSTH, err := types.SignTreeHead(sm.signer, nextTH)
 	if err != nil {
 		return types.SignedTreeHead{}, fmt.Errorf("sign tree head: %v", err)
 	}

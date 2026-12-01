@@ -7,12 +7,15 @@ import (
 	"testing"
 
 	"github.com/golang/mock/gomock"
+
 	"sigsum.org/log-go/internal/db"
 	mocksDB "sigsum.org/log-go/internal/mocks/db"
 	mocksState "sigsum.org/log-go/internal/mocks/state"
-	"sigsum.org/log-go/internal/rate-limit"
+	rateLimit "sigsum.org/log-go/internal/rate-limit"
+
 	"sigsum.org/sigsum-go/v2/pkg/api"
 	"sigsum.org/sigsum-go/v2/pkg/crypto"
+	"sigsum.org/sigsum-go/v2/pkg/merkle"
 	"sigsum.org/sigsum-go/v2/pkg/requests"
 	"sigsum.org/sigsum-go/v2/pkg/types"
 )
@@ -151,7 +154,7 @@ func TestGetConsistencyProof(t *testing.T) {
 			}
 			stateman := mocksState.NewMockStateManager(ctrl)
 			stateman.EXPECT().CosignedTreeHead().Return(
-				types.CosignedTreeHead{SignedTreeHead: types.SignedTreeHead{TreeHead: types.TreeHead{Size: table.sthSize}}}).AnyTimes()
+				types.CosignedTreeHead{SignedTreeHead: types.SignedTreeHead{TreeHead: merkle.TreeHead{Size: table.sthSize}}}).AnyTimes()
 
 			node := Primary{
 				DbClient: client,
@@ -224,7 +227,7 @@ func TestGetInclusionProof(t *testing.T) {
 			}
 			stateman := mocksState.NewMockStateManager(ctrl)
 			stateman.EXPECT().CosignedTreeHead().Return(
-				types.CosignedTreeHead{SignedTreeHead: types.SignedTreeHead{TreeHead: types.TreeHead{Size: table.sthSize}}}).AnyTimes()
+				types.CosignedTreeHead{SignedTreeHead: types.SignedTreeHead{TreeHead: merkle.TreeHead{Size: table.sthSize}}}).AnyTimes()
 
 			node := Primary{
 				DbClient: client,
@@ -318,7 +321,7 @@ func TestGetLeaves(t *testing.T) {
 			}
 			stateman := mocksState.NewMockStateManager(ctrl)
 			stateman.EXPECT().CosignedTreeHead().Return(
-				types.CosignedTreeHead{SignedTreeHead: types.SignedTreeHead{TreeHead: types.TreeHead{Size: table.sthSize}}}).AnyTimes()
+				types.CosignedTreeHead{SignedTreeHead: types.SignedTreeHead{TreeHead: merkle.TreeHead{Size: table.sthSize}}}).AnyTimes()
 
 			node := Primary{
 				DbClient: client,

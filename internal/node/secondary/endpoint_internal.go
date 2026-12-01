@@ -17,5 +17,5 @@ func (s Secondary) GetSecondaryTreeHead(ctx context.Context) (types.SignedTreeHe
 	if err != nil {
 		return types.SignedTreeHead{}, fmt.Errorf("getting tree head: %w", err)
 	}
-	return th.Sign(s.Signer)
+	return types.SignTreeHead(s.Signer, &th)
 }

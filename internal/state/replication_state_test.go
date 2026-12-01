@@ -17,11 +17,11 @@ func TestGetPrimaryTreeHead(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	defer ctrl.Finish()
 
-	th := types.TreeHead{Size: 5}
+	th := merkle.TreeHead{Size: 5}
 
 	primary := db.NewMockClient(ctrl)
 	primary.EXPECT().GetTreeHead(gomock.Any()).MinTimes(1).Return(
-		types.TreeHead{Size: 5}, nil)
+		merkle.TreeHead{Size: 5}, nil)
 
 	state := ReplicationState{primary: primary}
 	ctx := context.Background()
@@ -53,8 +53,8 @@ func TestGetSecondaryTreeHead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	th := types.TreeHead{Size: 5}
-	sth, err := th.Sign(signer)
+	th := merkle.TreeHead{Size: 5}
+	sth, err := types.SignTreeHead(signer, &th)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestGetSecondaryTreeHead(t *testing.T) {
 }
 
 func TestCheckConsistency(t *testing.T) {
-	withConsistencyProof := func(old *types.TreeHead, new *types.TreeHead, consistencyProof []crypto.Hash) error {
+	withConsistencyProof := func(old *merkle.TreeHead, new *merkle.TreeHead, consistencyProof []crypto.Hash) error {
 		t.Helper()
 
 		state := ReplicationState{}
@@ -112,11 +112,11 @@ func TestCheckConsistency(t *testing.T) {
 	// Build a tree, record tree heads as we go.
 	tree := merkle.NewTree()
 	// Tree heads indexed by tree size.
-	treeHeads := []types.TreeHead{types.TreeHead{RootHash: tree.GetRootHash()}}
+	treeHeads := []merkle.TreeHead{merkle.TreeHead{RootHash: tree.GetRootHash()}}
 	for i := uint64(1); i < 10; i++ {
 		leafHash := crypto.Hash{uint8(i)}
 		tree.AddLeafHash(&leafHash)
-		treeHeads = append(treeHeads, types.TreeHead{
+		treeHeads = append(treeHeads, merkle.TreeHead{
 			Size:     i,
 			RootHash: tree.GetRootHash(),
 		})

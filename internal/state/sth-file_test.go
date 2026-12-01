@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"sigsum.org/sigsum-go/v2/pkg/crypto"
+	"sigsum.org/sigsum-go/v2/pkg/merkle"
 	"sigsum.org/sigsum-go/v2/pkg/types"
 )
 
@@ -71,8 +72,8 @@ func TestStore(t *testing.T) {
 		sthFile := sthFile{dir + "foo"}
 		signer := crypto.NewEd25519Signer(&crypto.Ed25519PrivateKey{7})
 		pub := signer.Ed25519Public()
-		sth0 := mustSignTh(t, &types.TreeHead{}, signer)
-		sth1 := mustSignTh(t, &types.TreeHead{Size: 1}, signer)
+		sth0 := mustSignTh(t, &merkle.TreeHead{}, signer)
+		sth1 := mustSignTh(t, &merkle.TreeHead{Size: 1}, signer)
 		invalidSth := sth1
 		invalidSth.Size++ // Invalidates signature
 		for _, table := range []struct {
@@ -115,8 +116,8 @@ func TestCreate(t *testing.T) {
 		}
 		signer := crypto.NewEd25519Signer(&crypto.Ed25519PrivateKey{7})
 		pub := signer.Ed25519Public()
-		sth0 := mustSignTh(t, &types.TreeHead{}, signer)
-		sth1 := mustSignTh(t, &types.TreeHead{Size: 1}, signer)
+		sth0 := mustSignTh(t, &merkle.TreeHead{}, signer)
+		sth1 := mustSignTh(t, &merkle.TreeHead{Size: 1}, signer)
 		if err := sthFile.Create(&sth0); err != nil {
 			t.Fatalf("creating sth file failed: %v", err)
 		}
@@ -149,8 +150,8 @@ func withTmpDir(t *testing.T, f func(dir string)) {
 	f(fmt.Sprintf("%s%c", dir, os.PathSeparator))
 }
 
-func mustSignTh(t *testing.T, th *types.TreeHead, signer crypto.Signer) types.SignedTreeHead {
-	sth, err := th.Sign(signer)
+func mustSignTh(t *testing.T, th *merkle.TreeHead, signer crypto.Signer) types.SignedTreeHead {
+	sth, err := types.SignTreeHead(signer, th)
 	if err != nil {
 		t.Fatalf("signing failed: %v", err)
 	}
