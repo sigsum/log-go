@@ -501,7 +501,7 @@ function test_signed_tree_head() {
 	local log_dir=${nvars[$pri:log_dir]}
 	local desc="GET get-tree-head (size $size)"
 
-	curl -s -w "%{http_code}" ${nvars[$pri:log_url]}/get-tree-head \
+	curl -qs -w "%{http_code}" ${nvars[$pri:log_url]}/get-tree-head \
 	     >$log_dir/rsp
 
 	if [[ $(status_code $pri) != 200 ]]; then
@@ -585,7 +585,7 @@ function test_inclusion_proof() {
 	local desc="GET get-inclusion-proof (size $size, data \"$data\", index $index)"
 
 	local leaf_hash=$(echo ${data} | ./bin/sigsum-submit --leaf-hash -k ${nvars[$cli:log_dir]}/cli.key)
-	curl -s -w "%{http_code}" ${nvars[$pri:log_url]}/get-inclusion-proof/${size}/${leaf_hash} >${log_dir}/rsp
+	curl -qs -w "%{http_code}" ${nvars[$pri:log_url]}/get-inclusion-proof/${size}/${leaf_hash} >${log_dir}/rsp
 
 	if [[ $(status_code $pri) != 200 ]]; then
 		fail "$desc: http status code $(status_code $pri)"
@@ -611,7 +611,7 @@ function test_consistency_proof() {
 	local log_dir=${nvars[$pri:log_dir]}
 	local desc="GET get-consistency-proof (old_size $1, new_size $2)"
 
-	curl -s -w "%{http_code}" ${nvars[$pri:log_url]}/get-consistency-proof/$1/$2 >$log_dir/rsp
+	curl -qs -w "%{http_code}" ${nvars[$pri:log_url]}/get-consistency-proof/$1/$2 >$log_dir/rsp
 
 	if [[ $(status_code $pri) != 200 ]]; then
 		fail "$desc: http status code $(status_code $pri)"
@@ -635,7 +635,7 @@ function test_get_leaf() {
 	local log_dir=${nvars[$pri:log_dir]}
 	local desc="GET get-leaves (data \"$data\", index $index)"
 
-	curl -s -w "%{http_code}" ${nvars[$pri:log_url]}/get-leaves/$index/$((index + 1)) >$log_dir/rsp
+	curl -qs -w "%{http_code}" ${nvars[$pri:log_url]}/get-leaves/$index/$((index + 1)) >$log_dir/rsp
 
 	if [[ $(status_code $pri) != 200 ]]; then
 		fail "$desc: http status code $(status_code $pri)"
@@ -719,7 +719,7 @@ function add_leaf() {
 
 	echo $data | ./bin/sigsum-submit -k ${nvars[$cli:log_dir]}/cli.key |
 		tee $log_dir/req |
-		curl -s -w "%{http_code}" -H "sigsum-token: test.sigsum.org ${nvars[$s:token]}" \
+		curl -qs -w "%{http_code}" -H "sigsum-token: test.sigsum.org ${nvars[$s:token]}" \
 		     --data-binary @- ${nvars[$s:log_url]}/add-leaf \
 		     >$log_dir/rsp
 
@@ -729,7 +729,7 @@ function add_leaf() {
 function get_metrics() {
 	local i=$1; shift
 	info "Querying metrics for $i"
-	curl -s ${nvars[$i:metrics_url]} > ${nvars[$i:log_dir]}/metrics
+	curl -qs ${nvars[$i:metrics_url]} > ${nvars[$i:log_dir]}/metrics
 	# Check that metrics include measurement of at least one
 	# get-*tree-head request, with duration up to 1s.
 	if grep '^sigsum_log_go_http_request_duration_seconds_bucket{code="200",endpoint="get-[^"]*tree-head",le="1"} [1-9][0-9]*$' >/dev/null ${nvars[$i:log_dir]}/metrics; then
