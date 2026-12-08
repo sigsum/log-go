@@ -90,21 +90,21 @@ Primary and secondary nodes need different types of trees to be
 configured in the respective database, using Trillian's `createtree`
 command. On success, numerical id of the new tree is written on
 standard output. The log server needs that number stored in a file
-containing a line `tree_id=...`. That file should be passed on a
+containing a line `tree-id=...`. That file should be passed on a
 `trillian-tree-id-file=...` line in the log's config file.
 
 On the primary node, with the above configuration, the tree and the tree-id
 file can be created using
 ```
 (
-  id=$(createtree -admin_server=localhost:6962) && echo tree_id=${id}
+  id=$(createtree -admin_server=localhost:6962) && echo tree-id=${id}
 ) | tee primary-tree-id
 ```
 On the secondary node, instead run
 ```
 (
   id=$(createtree -admin_server=localhost:6962 -tree_type PREORDERED_LOG) &&
-  echo tree_id=${id}
+  echo tree-id=${id}
 ) | tee secondary-tree-id
 ```
 The `PREORDERED_LOG` type means that entries already have indices (and
