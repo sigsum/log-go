@@ -135,16 +135,15 @@ type CosignatureCollector struct {
 	metrics             WitnessMetrics
 }
 
-func NewCosignatureCollector(logPublicKey *crypto.Ed25519PublicKey, witnesses []policy.Entity,
+func NewCosignatureCollector(origin string, keyId checkpoint.KeyId, witnesses []policy.Entity,
 	getConsistencyProof GetConsistencyProofFunc, metrics WitnessMetrics, quorum QuorumPredicate, httpClient *http.Client) *CosignatureCollector {
-	origin := types.SigsumCheckpointOrigin(logPublicKey)
 	if metrics == nil {
 		metrics = noMetrics{}
 	}
 
 	collector := CosignatureCollector{
 		origin:              origin,
-		keyId:               checkpoint.NewLogKeyId(origin, logPublicKey),
+		keyId:               keyId,
 		getConsistencyProof: getConsistencyProof,
 		quorum:              quorum,
 		metrics:             metrics,

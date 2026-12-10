@@ -150,7 +150,6 @@ func TestRotate(t *testing.T) {
 	wKeyHash := crypto.HashBytes(wPub[:])
 	wKeyName := types.SigsumCheckpointOrigin(&wPub)
 	wKeyId := checkpoint.NewKeyId(wKeyName, checkpoint.SigTypeCosignature, &wPub)
-	origin := types.SigsumCheckpointOrigin(&lPub)
 
 	for _, table := range []struct {
 		desc            string
@@ -190,8 +189,11 @@ func TestRotate(t *testing.T) {
 		sth := mustSignTreehead(t, lSigner, table.signedSize)
 		nth := merkle.TreeHead{Size: table.nextSize}
 		var storedSth types.SignedTreeHead
+		origin := types.SigsumCheckpointOrigin(&lPub)
 		sm := StateManagerSingle{
 			signer:         signer,
+			origin:         origin,
+			keyId:          checkpoint.NewLogKeyId(origin, &lPub),
 			signedTreeHead: sth,
 			storeSth: func(sth *types.SignedTreeHead) error {
 				storedSth = *sth
@@ -203,8 +205,8 @@ func TestRotate(t *testing.T) {
 				Checkpoint: checkpoint.Checkpoint{
 					TreeHead:  sth.TreeHead,
 					Signature: sth.Signature,
-					Origin:    origin,
-					KeyId:     checkpoint.NewLogKeyId(origin, &lPub),
+					Origin:    sm.origin,
+					KeyId:     sm.keyId,
 				},
 			}
 			if table.withCosignature {

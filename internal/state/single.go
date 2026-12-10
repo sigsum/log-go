@@ -21,7 +21,8 @@ import (
 // StateManagerSingle implements a single-instance StateManagerPrimary for primary nodes
 type StateManagerSingle struct {
 	signer           crypto.Signer
-	publicKey        crypto.Ed25519PublicKey
+	origin           string
+	keyId            checkpoint.KeyId
 	storeSth         func(sth *types.SignedTreeHead) error
 	replicationState ReplicationState
 
@@ -77,10 +78,12 @@ func NewStateManagerSingle(primary PrimaryTree, signer crypto.Signer, timeout ti
 	default:
 		panic(fmt.Sprintf("internal error, unknown startup mode %d", startupMode))
 	}
+	origin := types.SigsumCheckpointOrigin(publicKey)
 	return &StateManagerSingle{
-		signer:    signer,
-		publicKey: *publicKey,
-		storeSth:  sthFile.Store,
+		signer:   signer,
+		origin:   origin,
+		keyId:    checkpoint.NewLogKeyId(origin, publicKey),
+		storeSth: sthFile.Store,
 		replicationState: ReplicationState{
 			primary:      primary,
 			secondary:    secondary,
@@ -126,7 +129,7 @@ func (sm *StateManagerSingle) Run(ctx context.Context, p *policy.Policy, interva
 		witnesses = p.GetWitnessesWithUrl()
 		quorum = newQuorumFunc(p)
 	}
-	collector := witness.NewCosignatureCollector(&sm.publicKey, witnesses,
+	collector := witness.NewCosignatureCollector(sm.origin, sm.keyId, witnesses,
 		sm.replicationState.primary.GetConsistencyProof, metrics, quorum, httpClient)
 
 	for ctx.Err() == nil {
