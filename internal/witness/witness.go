@@ -158,7 +158,7 @@ func NewCosignatureCollector(logPublicKey *crypto.Ed25519PublicKey, witnesses []
 
 // Queries all witnesses in parallel, blocks until we have result or error from each of them.
 // Must not be concurrently called.
-func (c *CosignatureCollector) GetCosignatures(ctx context.Context, sth *types.SignedTreeHead) map[crypto.Hash]checkpoint.CosignatureLine {
+func (c *CosignatureCollector) GetCosignatures(ctx context.Context, sth *types.SignedTreeHead) CosignedCheckpoint {
 	cp := checkpoint.Checkpoint{
 		TreeHead:  sth.TreeHead,
 		Signature: sth.Signature,
@@ -216,5 +216,8 @@ func (c *CosignatureCollector) GetCosignatures(ctx context.Context, sth *types.S
 	if recordQuorum {
 		c.metrics.RecordQuorum(false, 0)
 	}
-	return cosignatures
+	return CosignedCheckpoint{
+		Checkpoint:   cp,
+		Cosignatures: cosignatures,
+	}
 }

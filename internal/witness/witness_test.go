@@ -171,12 +171,12 @@ func TestGetCosignatures(t *testing.T) {
 			return mustCosign(t, signer3, &req.Checkpoint, testTimestamp), nil
 		})
 
-	cosignatureLines := collector.GetCosignatures(context.Background(),
+	ccp := collector.GetCosignatures(context.Background(),
 		&types.SignedTreeHead{
 			TreeHead:  cp.TreeHead,
 			Signature: cp.Signature,
 		})
-	if got, want := len(cosignatureLines), 2; got != want {
+	if got, want := len(ccp.Cosignatures), 2; got != want {
 		t.Errorf("unexpected number of cosignatures, got: %d, want: %d", got, want)
 	}
 }

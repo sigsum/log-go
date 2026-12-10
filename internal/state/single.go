@@ -148,20 +148,19 @@ func (sm *StateManagerSingle) Run(ctx context.Context, p *policy.Policy, interva
 	}
 }
 
-func (sm *StateManagerSingle) rotate(ctx context.Context, nextTH *merkle.TreeHead,
-	getCosignatures func(context.Context, *types.SignedTreeHead) map[crypto.Hash]checkpoint.CosignatureLine) error {
+func (sm *StateManagerSingle) rotate(ctx context.Context, nextTH *merkle.TreeHead, getCosignatures func(context.Context, *types.SignedTreeHead) witness.CosignedCheckpoint) error {
 	nextSTH, err := sm.signTreeHead(nextTH)
 	if err != nil {
 		return err
 	}
 
 	// Blocks (with no locks held), potentially until context times out.
-	cosignatures := getCosignatures(ctx, &nextSTH)
+	ccp := getCosignatures(ctx, &nextSTH)
 
 	sm.Lock()
 	defer sm.Unlock()
 
-	log.Debug("rotating cosigned checkpoint: previous size %d, new size %d, cosignature count %d", sm.signedTreeHead.Size, nextSTH.Size, len(cosignatures))
+	log.Debug("rotating cosigned checkpoint: previous size %d, new size %d, cosignature count %d", sm.signedTreeHead.Size, nextSTH.Size, len(ccp.Cosignatures))
 	logOrigin := types.SigsumCheckpointOrigin(&sm.publicKey)
 	sm.cosignedCheckpoint = witness.CosignedCheckpoint{
 		Checkpoint: checkpoint.Checkpoint{
@@ -170,7 +169,7 @@ func (sm *StateManagerSingle) rotate(ctx context.Context, nextTH *merkle.TreeHea
 			Signature: nextSTH.Signature,
 			KeyId:     checkpoint.NewLogKeyId(logOrigin, (*crypto.Ed25519PublicKey)(sm.publicKey[:])),
 		},
-		Cosignatures: cosignatures,
+		Cosignatures: ccp.Cosignatures,
 	}
 	return nil
 }
