@@ -199,18 +199,24 @@ func TestRotate(t *testing.T) {
 			},
 		}
 		err := sm.rotate(context.Background(), &nth, func(_ context.Context, sth *types.SignedTreeHead) witness.CosignedCheckpoint {
-			if !table.withCosignature {
-				return witness.CosignedCheckpoint{}
+			ccp := witness.CosignedCheckpoint{
+				Checkpoint: checkpoint.Checkpoint{
+					TreeHead:  sth.TreeHead,
+					Signature: sth.Signature,
+					Origin:    origin,
+					KeyId:     checkpoint.NewLogKeyId(origin, &lPub),
+				},
 			}
-			return witness.CosignedCheckpoint{
-				Cosignatures: map[crypto.Hash]checkpoint.CosignatureLine{
+			if table.withCosignature {
+				ccp.Cosignatures = map[crypto.Hash]checkpoint.CosignatureLine{
 					wKeyHash: {
 						KeyName:     wKeyName,
 						KeyId:       wKeyId,
 						Cosignature: mustCosign(t, wSigner, &sth.TreeHead, origin),
 					},
-				},
+				}
 			}
+			return ccp
 		})
 		// Expect error only for signature failures
 		if table.signErr {

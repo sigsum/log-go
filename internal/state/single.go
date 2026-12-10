@@ -161,16 +161,7 @@ func (sm *StateManagerSingle) rotate(ctx context.Context, nextTH *merkle.TreeHea
 	defer sm.Unlock()
 
 	log.Debug("rotating cosigned checkpoint: previous size %d, new size %d, cosignature count %d", sm.signedTreeHead.Size, nextSTH.Size, len(ccp.Cosignatures))
-	logOrigin := types.SigsumCheckpointOrigin(&sm.publicKey)
-	sm.cosignedCheckpoint = witness.CosignedCheckpoint{
-		Checkpoint: checkpoint.Checkpoint{
-			TreeHead:  nextSTH.TreeHead,
-			Origin:    logOrigin,
-			Signature: nextSTH.Signature,
-			KeyId:     checkpoint.NewLogKeyId(logOrigin, (*crypto.Ed25519PublicKey)(sm.publicKey[:])),
-		},
-		Cosignatures: ccp.Cosignatures,
-	}
+	sm.cosignedCheckpoint = ccp
 	return nil
 }
 
