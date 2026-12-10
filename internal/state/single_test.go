@@ -4,14 +4,15 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"maps"
 	"os"
-	"reflect"
 	"testing"
 	"time"
 
 	"github.com/golang/mock/gomock"
 
 	"sigsum.org/log-go/internal/mocks/db"
+	"sigsum.org/log-go/internal/witness"
 
 	"sigsum.org/sigsum-go/v2/pkg/checkpoint"
 	"sigsum.org/sigsum-go/v2/pkg/crypto"
@@ -81,10 +82,10 @@ func TestNewStateManagerSingle(t *testing.T) {
 				return
 			}
 
-			if got, want := sm.cosignedTreeHead.Size, emptyTh.Size; got != want {
+			if got, want := sm.signedTreeHead.Size, emptyTh.Size; got != want {
 				t.Errorf("%q: got tree size %d but wanted %d", table.description, got, want)
 			}
-			if got, want := sm.cosignedTreeHead.RootHash[:], emptyTh.RootHash[:]; !bytes.Equal(got, want) {
+			if got, want := sm.signedTreeHead.RootHash[:], emptyTh.RootHash[:]; !bytes.Equal(got, want) {
 				t.Errorf("%q: got tree hash %x but wanted %x", table.description, got, want)
 			}
 		}()
@@ -102,13 +103,41 @@ func TestSignedTreeHead(t *testing.T) {
 }
 
 func TestCosignedTreeHead(t *testing.T) {
-	want := types.CosignedTreeHead{SignedTreeHead: types.SignedTreeHead{TreeHead: merkle.TreeHead{Size: 5}}}
+	sth := types.SignedTreeHead{TreeHead: merkle.TreeHead{Size: 5}}
+	want := types.CosignedTreeHead{SignedTreeHead: sth}
 	sm := StateManagerSingle{
-		cosignedTreeHead: want,
+		signedTreeHead: sth,
+		cosignedCheckpoint: witness.CosignedCheckpoint{
+			Checkpoint: checkpoint.Checkpoint{
+				TreeHead:  sth.TreeHead,
+				Signature: sth.Signature,
+			},
+		},
 	}
-	if got := sm.CosignedTreeHead(); !reflect.DeepEqual(got, want) {
+	if got := sm.CosignedTreeHead(); !equalCosignedTreeHead(got, want) {
 		t.Errorf("got signed tree head\n\t%v\nbut wanted\n\t%v", got, want)
 	}
+}
+
+func equalCosignedTreeHead(a, b types.CosignedTreeHead) bool {
+	return a.SignedTreeHead == b.SignedTreeHead && maps.Equal(a.Cosignatures, b.Cosignatures)
+}
+
+func TestCheckpoint(t *testing.T) {
+	sth := types.SignedTreeHead{TreeHead: merkle.TreeHead{Size: 5}}
+	want := witness.CosignedCheckpoint{TreeHead: sth.TreeHead}
+	sm := StateManagerSingle{
+		cosignedCheckpoint: witness.CosignedCheckpoint{
+			TreeHead: sth.TreeHead,
+		},
+	}
+	if got := sm.CosignedCheckpoint(); !equalCosignedCheckpoint(got, want) {
+		t.Errorf("got checkpoint\n\t%v\nbut wanted\n\t%v", got, want)
+	}
+}
+
+func equalCosignedCheckpoint(a, b witness.CosignedCheckpoint) bool {
+	return a.Checkpoint == b.Checkpoint && maps.Equal(a.Cosignatures, b.Cosignatures)
 }
 
 func TestRotate(t *testing.T) {
@@ -119,6 +148,8 @@ func TestRotate(t *testing.T) {
 	signerErr := TestSigner{lPub, crypto.Ed25519Signature{}, fmt.Errorf("err")}
 
 	wKeyHash := crypto.HashBytes(wPub[:])
+	wKeyName := types.SigsumCheckpointOrigin(&wPub)
+	wKeyId := checkpoint.NewKeyId(wKeyName, checkpoint.SigTypeCosignature, &wPub)
 	origin := types.SigsumCheckpointOrigin(&lPub)
 
 	for _, table := range []struct {
@@ -160,18 +191,24 @@ func TestRotate(t *testing.T) {
 		nth := merkle.TreeHead{Size: table.nextSize}
 		var storedSth types.SignedTreeHead
 		sm := StateManagerSingle{
-			signer:           signer,
-			cosignedTreeHead: types.CosignedTreeHead{SignedTreeHead: sth},
+			signer:         signer,
+			signedTreeHead: sth,
 			storeSth: func(sth *types.SignedTreeHead) error {
 				storedSth = *sth
 				return nil
 			},
 		}
-		err := sm.rotate(context.Background(), &nth, func(_ context.Context, sth *types.SignedTreeHead) map[crypto.Hash]checkpoint.Cosignature {
+		err := sm.rotate(context.Background(), &nth, func(_ context.Context, sth *types.SignedTreeHead) map[crypto.Hash]checkpoint.CosignatureLine {
 			if !table.withCosignature {
 				return nil
 			}
-			return map[crypto.Hash]checkpoint.Cosignature{wKeyHash: mustCosign(t, wSigner, &sth.TreeHead, origin)}
+			return map[crypto.Hash]checkpoint.CosignatureLine{
+				wKeyHash: {
+					KeyName:     wKeyName,
+					KeyId:       wKeyId,
+					Cosignature: mustCosign(t, wSigner, &sth.TreeHead, origin),
+				},
+			}
 		})
 		// Expect error only for signature failures
 		if table.signErr {
@@ -193,8 +230,11 @@ func TestRotate(t *testing.T) {
 			}
 			newCth := sm.CosignedTreeHead()
 			if newCth.SignedTreeHead != newSth {
-				t.Errorf("%s: unexpected cosigned tree head after rotation, got size %d, expected %d", table.desc, newCth.Size, table.nextSize)
-
+				t.Errorf("%s: unexpected cth after rotation, got size %d, expected %d", table.desc, newCth.Size, table.nextSize)
+			}
+			ccp := sm.CosignedCheckpoint()
+			if ccp.TreeHead != newSth.TreeHead || ccp.Signature != newSth.Signature {
+				t.Errorf("%s: unexpected CheckPoint after rotation, got size %d, expected %d", table.desc, newCth.Size, table.nextSize)
 			}
 			if table.withCosignature {
 				if len(newCth.Cosignatures) != 1 {
@@ -202,7 +242,7 @@ func TestRotate(t *testing.T) {
 				}
 				cs, ok := newCth.Cosignatures[wKeyHash]
 				if !ok {
-					t.Fatalf("%s: cosignature missing", table.desc)
+					t.Fatalf("%s: cth cosignature missing", table.desc)
 				}
 				if !cs.Verify(&wPub, origin, &newCth.TreeHead) {
 					t.Errorf("%s: cth cosignature not valid", table.desc)
@@ -210,9 +250,25 @@ func TestRotate(t *testing.T) {
 				if cs.Timestamp != testWitnessTimestamp {
 					t.Errorf("%s: cth cosignature timestamp not as expected, got %d", table.desc, cs.Timestamp)
 				}
+				if len(ccp.Cosignatures) != 1 {
+					t.Fatalf("%s: unexpected Checkpoint cosignature count, got %d, expected 1", table.desc, len(newCth.Cosignatures))
+				}
+				csl, ok := ccp.Cosignatures[wKeyHash]
+				if !ok {
+					t.Fatalf("%s: Checkpoint cosignature missing", table.desc)
+				}
+				if !csl.Verify(&wPub, origin, &ccp.Checkpoint.TreeHead) {
+					t.Errorf("%s: Checkpoint cosignature not valid", table.desc)
+				}
+				if csl.Timestamp != testWitnessTimestamp {
+					t.Errorf("%s: Checkpoint cosignature timestamp not as expected, got %d", table.desc, cs.Timestamp)
+				}
 			} else {
 				if len(newCth.Cosignatures) > 0 {
 					t.Fatalf("%s: non-empty cth cosignature list, got size %d", table.desc, len(newCth.Cosignatures))
+				}
+				if len(ccp.Cosignatures) > 0 {
+					t.Fatalf("%s: non-empty Checkpoint cosignature list, got size %d", table.desc, len(newCth.Cosignatures))
 				}
 			}
 		}

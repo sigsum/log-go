@@ -68,8 +68,8 @@ func TestWitnessEmpty(t *testing.T) {
 	if err != nil {
 		t.Fatalf("getCosignature failed: %v", err)
 	}
-	if i.cs.Timestamp != testTimestamp {
-		t.Errorf("unexpected timestamp, got %d, want: %d", i.cs.Timestamp, testTimestamp)
+	if i.csl.Timestamp != testTimestamp {
+		t.Errorf("unexpected timestamp, got %d, want: %d", i.csl.Timestamp, testTimestamp)
 	}
 }
 
@@ -107,8 +107,8 @@ func TestWitnessBadSize(t *testing.T) {
 	if err != nil {
 		t.Fatalf("getCosignature failed: %v", err)
 	}
-	if i.cs.Timestamp != testTimestamp {
-		t.Errorf("unexpected timestamp, got %d, want: %d", i.cs.Timestamp, testTimestamp)
+	if i.csl.Timestamp != testTimestamp {
+		t.Errorf("unexpected timestamp, got %d, want: %d", i.csl.Timestamp, testTimestamp)
 	}
 }
 
@@ -171,12 +171,12 @@ func TestGetCosignatures(t *testing.T) {
 			return mustCosign(t, signer3, &req.Checkpoint, testTimestamp), nil
 		})
 
-	cosignatures := collector.GetCosignatures(context.Background(),
+	cosignatureLines := collector.GetCosignatures(context.Background(),
 		&types.SignedTreeHead{
 			TreeHead:  cp.TreeHead,
 			Signature: cp.Signature,
 		})
-	if got, want := len(cosignatures), 2; got != want {
+	if got, want := len(cosignatureLines), 2; got != want {
 		t.Errorf("unexpected number of cosignatures, got: %d, want: %d", got, want)
 	}
 }

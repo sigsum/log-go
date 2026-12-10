@@ -454,6 +454,7 @@ function run_tests() {
 	info "running ordinary tests, pri=$pri, start_leaf=$start_leaf, num_leaf=$num_leaf"
 
 	test_signed_tree_head $pri $start_leaf
+	test_checkpoint $pri $start_leaf
 
 	info "adding $num_leaf leaves"
 	test_add_leaves $pri $cli $(( $start_leaf + 1 )) $num_leaf
@@ -463,6 +464,7 @@ function run_tests() {
 	sleep ${nvars[$pri:ssrv_interval]}
 
 	test_signed_tree_head $pri $num_leaf
+	test_checkpoint $pri $num_leaf
 	for i in $(seq $(( $start_leaf + 1 )) $(( $num_leaf - 1 ))); do
 		test_consistency_proof $pri $i $num_leaf
 	done
@@ -550,6 +552,39 @@ function test_signed_tree_head() {
 
 	# TODO: verify tree head signature
 	# TODO: verify tree head cosignatures
+	pass $desc
+}
+
+function test_checkpoint() {
+	local pri=$1; shift
+	local size=$1; shift
+	local log_dir=${nvars[$pri:log_dir]}
+	local desc="GET checkpoint (size $size)"
+
+	curl -qs -w "%{http_code}" ${nvars[$pri:log_url]}/checkpoint \
+	     >$log_dir/rsp
+
+	if [[ $(status_code $pri) != 200 ]]; then
+		fail "$desc: http status code $(status_code $pri)"
+		return
+	fi
+
+	gotsize=$(head -n 2 $log_dir/rsp | tail -n 1)
+	if [[ $gotsize != $size ]]; then
+		fail "$desc: size $gotsize"
+		return
+	fi
+
+	if ! grep "^— sigsum.org/v1/tree/${nvars[$pri:ssrv_key_hash]} " $log_dir/rsp >/dev/null; then
+		fail "$desc: missing log signature"
+		return
+	fi
+	if ! grep "^— sigsum.org/v1/witness/$wit1_key_hash " $log_dir/rsp >/dev/null; then
+		fail "$desc: missing witness signature"
+		return
+	fi
+
+	# TODO: actually verify all signatures
 	pass $desc
 }
 

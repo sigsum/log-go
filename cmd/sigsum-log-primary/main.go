@@ -157,6 +157,12 @@ func main() {
 `[1:],
 		crypto.HashBytes(publicKey[:]), html.EscapeString(conf.Prefix), html.EscapeString(moduleVersion)))
 
+	externalMux.HandleFunc("GET "+pattern+"checkpoint", func(w http.ResponseWriter, r *http.Request) {
+		cp := node.Stateman.CosignedCheckpoint()
+		if err := cp.ToASCII(w); err != nil {
+			log.Debug("%q: request failed: %v", r.URL.Path, err)
+		}
+	})
 	externalMux.HandleFunc("GET "+pattern+"{$}", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Add("content-type", "text/html")
 		w.Write(infoPage)
