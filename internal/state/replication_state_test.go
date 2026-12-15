@@ -62,7 +62,7 @@ func TestGetSecondaryTreeHead(t *testing.T) {
 	secondary := mockapi.NewMockSecondary(ctrl)
 	secondary.EXPECT().GetSecondaryTreeHead(gomock.Any()).MinTimes(1).Return(sth, nil)
 
-	state := ReplicationState{secondary: secondary, secondaryPub: pub}
+	state := ReplicationState{secondary: secondary, secondaryPub: &pub}
 	ctx := context.Background()
 
 	for minSize := uint64(3); minSize < 7; minSize++ {

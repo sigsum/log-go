@@ -23,7 +23,7 @@ type ReplicationState struct {
 	// Timeout for interaction with primary and secondary.
 	timeout      time.Duration
 	primary      PrimaryTree
-	secondaryPub crypto.Ed25519PublicKey
+	secondaryPub *crypto.Ed25519PublicKey
 	secondary    api.Secondary
 }
 
@@ -45,7 +45,7 @@ func (r ReplicationState) getSecondaryTreeHead(ctx context.Context, minSize uint
 	if err != nil {
 		return merkle.TreeHead{}, fmt.Errorf("failed fetching tree head from secondary: %w", err)
 	}
-	if !sth.Verify(&r.secondaryPub) {
+	if !sth.Verify(r.secondaryPub) {
 		return merkle.TreeHead{}, fmt.Errorf("invalid signature on secondary's tree head")
 	}
 	if sth.Size > maxSize {

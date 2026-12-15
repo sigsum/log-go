@@ -253,10 +253,10 @@ func setupPrimaryFromFlags(conf *config.Config) (*primary.Primary, crypto.Ed2551
 	}
 	// Setup secondary node configuration.
 	var secondary api.Secondary
-	var secondaryPub crypto.Ed25519PublicKey
+	var secondaryPub *crypto.Ed25519PublicKey
 	if conf.Primary.SecondaryURL != "" && conf.Primary.SecondaryPubkeyFile != "" {
 		var err error
-		secondaryPub, err = key.ReadPublicKeyFile(conf.Primary.SecondaryPubkeyFile)
+		secondaryPub, err = key.ReadEd25519PublicKeyFile(conf.Primary.SecondaryPubkeyFile)
 		if err != nil {
 			return nil, crypto.Ed25519PublicKey{}, nil, fmt.Errorf("failed to read secondary node pubkey: %v", err)
 		}
@@ -265,7 +265,7 @@ func setupPrimaryFromFlags(conf *config.Config) (*primary.Primary, crypto.Ed2551
 
 	// Setup state manager.
 	p.Stateman, err = state.NewStateManagerSingle(p.DbClient, signer, conf.Timeout,
-		secondary, &secondaryPub, conf.Primary.SthFile)
+		secondary, secondaryPub, conf.Primary.SthFile)
 	if err != nil {
 		return nil, crypto.Ed25519PublicKey{}, nil, fmt.Errorf("NewStateManagerSingle: %v", err)
 	}
