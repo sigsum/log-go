@@ -135,16 +135,15 @@ type CosignatureCollector struct {
 	metrics             WitnessMetrics
 }
 
-func NewCosignatureCollector(logPublicKey *crypto.Ed25519PublicKey, witnesses []policy.Entity,
+func NewCosignatureCollector(origin string, keyId checkpoint.KeyId, witnesses []policy.Entity,
 	getConsistencyProof GetConsistencyProofFunc, metrics WitnessMetrics, quorum QuorumPredicate, httpClient *http.Client) *CosignatureCollector {
-	origin := types.SigsumCheckpointOrigin(logPublicKey)
 	if metrics == nil {
 		metrics = noMetrics{}
 	}
 
 	collector := CosignatureCollector{
 		origin:              origin,
-		keyId:               checkpoint.NewLogKeyId(origin, logPublicKey),
+		keyId:               keyId,
 		getConsistencyProof: getConsistencyProof,
 		quorum:              quorum,
 		metrics:             metrics,
@@ -158,7 +157,7 @@ func NewCosignatureCollector(logPublicKey *crypto.Ed25519PublicKey, witnesses []
 
 // Queries all witnesses in parallel, blocks until we have result or error from each of them.
 // Must not be concurrently called.
-func (c *CosignatureCollector) GetCosignatures(ctx context.Context, sth *types.SignedTreeHead) map[crypto.Hash]checkpoint.CosignatureLine {
+func (c *CosignatureCollector) GetCosignatures(ctx context.Context, sth *types.SignedTreeHead) CosignedCheckpoint {
 	cp := checkpoint.Checkpoint{
 		TreeHead:  sth.TreeHead,
 		Signature: sth.Signature,
@@ -216,5 +215,8 @@ func (c *CosignatureCollector) GetCosignatures(ctx context.Context, sth *types.S
 	if recordQuorum {
 		c.metrics.RecordQuorum(false, 0)
 	}
-	return cosignatures
+	return CosignedCheckpoint{
+		Checkpoint:   cp,
+		Cosignatures: cosignatures,
+	}
 }

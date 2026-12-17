@@ -150,7 +150,6 @@ func TestRotate(t *testing.T) {
 	wKeyHash := crypto.HashBytes(wPub[:])
 	wKeyName := types.SigsumCheckpointOrigin(&wPub)
 	wKeyId := checkpoint.NewKeyId(wKeyName, checkpoint.SigTypeCosignature, &wPub)
-	origin := types.SigsumCheckpointOrigin(&lPub)
 
 	for _, table := range []struct {
 		desc            string
@@ -190,25 +189,36 @@ func TestRotate(t *testing.T) {
 		sth := mustSignTreehead(t, lSigner, table.signedSize)
 		nth := merkle.TreeHead{Size: table.nextSize}
 		var storedSth types.SignedTreeHead
+		origin := types.SigsumCheckpointOrigin(&lPub)
 		sm := StateManagerSingle{
 			signer:         signer,
+			origin:         origin,
+			keyId:          checkpoint.NewLogKeyId(origin, &lPub),
 			signedTreeHead: sth,
 			storeSth: func(sth *types.SignedTreeHead) error {
 				storedSth = *sth
 				return nil
 			},
 		}
-		err := sm.rotate(context.Background(), &nth, func(_ context.Context, sth *types.SignedTreeHead) map[crypto.Hash]checkpoint.CosignatureLine {
-			if !table.withCosignature {
-				return nil
-			}
-			return map[crypto.Hash]checkpoint.CosignatureLine{
-				wKeyHash: {
-					KeyName:     wKeyName,
-					KeyId:       wKeyId,
-					Cosignature: mustCosign(t, wSigner, &sth.TreeHead, origin),
+		err := sm.rotate(context.Background(), &nth, func(_ context.Context, sth *types.SignedTreeHead) witness.CosignedCheckpoint {
+			ccp := witness.CosignedCheckpoint{
+				Checkpoint: checkpoint.Checkpoint{
+					TreeHead:  sth.TreeHead,
+					Signature: sth.Signature,
+					Origin:    sm.origin,
+					KeyId:     sm.keyId,
 				},
 			}
+			if table.withCosignature {
+				ccp.Cosignatures = map[crypto.Hash]checkpoint.CosignatureLine{
+					wKeyHash: {
+						KeyName:     wKeyName,
+						KeyId:       wKeyId,
+						Cosignature: mustCosign(t, wSigner, &sth.TreeHead, origin),
+					},
+				}
+			}
+			return ccp
 		})
 		// Expect error only for signature failures
 		if table.signErr {
