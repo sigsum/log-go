@@ -84,7 +84,7 @@ func NewStateManagerSingle(primary PrimaryTree, signer crypto.Signer, timeout ti
 		replicationState: ReplicationState{
 			primary:      primary,
 			secondary:    secondary,
-			secondaryPub: *secondaryPub,
+			secondaryPub: secondaryPub,
 			timeout:      timeout,
 		},
 		// No cosignatures available at startup.
