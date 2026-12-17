@@ -298,7 +298,7 @@ func treeHeadFromLogRoot(lr *trillianTypes.LogRootV1) merkle.TreeHead {
 
 func nodePathFromHashes(hashes [][]byte) ([]crypto.Hash, error) {
 	path := make([]crypto.Hash, len(hashes))
-	for i := 0; i < len(hashes); i++ {
+	for i := range hashes {
 		if len(hashes[i]) != crypto.HashSize {
 			return nil, fmt.Errorf("unexpected hash length: %v", len(hashes[i]))
 		}

@@ -7,7 +7,7 @@ import (
 	"io"
 	"strings"
 
-	"sigsum.org/sigsum-go/v2/pkg/submit-token"
+	token "sigsum.org/sigsum-go/v2/pkg/submit-token"
 )
 
 type DomainDb struct {
@@ -69,11 +69,11 @@ type exception struct {
 }
 
 func parseException(e string) (exception, error) {
-	dot := strings.Index(e, ".")
-	if dot < 0 {
+	label, wildcard, ok := strings.Cut(e, ".")
+	if !ok {
 		return exception{}, fmt.Errorf("must have at least one dot, got %q", e)
 	}
-	return exception{label: e[:dot], wildcard: e[dot+1:]}, nil
+	return exception{label: label, wildcard: wildcard}, nil
 }
 
 func parseSuffixFile(suffixFile io.Reader) (map[string]bool, map[string]map[string]bool, error) {

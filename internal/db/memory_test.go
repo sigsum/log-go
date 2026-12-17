@@ -145,7 +145,7 @@ func TestMemoryconsistencyProof(t *testing.T) {
 
 func newLeaves(n int) []types.Leaf {
 	leaves := make([]types.Leaf, n)
-	for i := 0; i < n; i++ {
+	for i := range n {
 		var blob [8]byte
 		binary.BigEndian.PutUint64(blob[:], uint64(i))
 		leaves[i].Checksum = crypto.HashBytes(blob[:])

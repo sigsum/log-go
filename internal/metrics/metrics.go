@@ -109,8 +109,7 @@ func (m *witnessMetrics) RecordCheckpointRequest(witnessID string, retried bool,
 	name := strings.TrimPrefix(strings.TrimPrefix(witnessID, "https://"), "http://")
 	status := "200"
 	if err != nil {
-		var apiErr *api.Error
-		if errors.As(err, &apiErr) {
+		if apiErr, ok := errors.AsType[*api.Error](err); ok {
 			status = strconv.Itoa(apiErr.StatusCode())
 		} else {
 			status = "other"

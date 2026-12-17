@@ -26,7 +26,7 @@ func TestGetPrimaryTreeHead(t *testing.T) {
 	state := ReplicationState{primary: primary}
 	ctx := context.Background()
 
-	for minSize := uint64(0); minSize < 7; minSize++ {
+	for minSize := range uint64(7) {
 		got, err := state.getPrimaryTreeHead(ctx, minSize)
 		if minSize <= 5 {
 			if err != nil {
@@ -121,7 +121,7 @@ func TestCheckConsistency(t *testing.T) {
 			RootHash: tree.GetRootHash(),
 		})
 	}
-	for oldSize := uint64(0); oldSize < 10; oldSize++ {
+	for oldSize := range uint64(10) {
 		for newSize := oldSize; newSize < 10; newSize++ {
 			consistencyProof, err := tree.ProveConsistency(oldSize, newSize)
 			if err != nil {

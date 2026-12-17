@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"sigsum.org/sigsum-go/v2/pkg/crypto"
-	"sigsum.org/sigsum-go/v2/pkg/submit-token"
+	token "sigsum.org/sigsum-go/v2/pkg/submit-token"
 )
 
 // This domain has the following registered rate limit key pair
@@ -81,11 +81,11 @@ func (l *limiter) domainAllowed(domain string) (func(), bool) {
 		if limit, ok := l.allowedDomains[s]; ok {
 			return l.domainCounts.AccessAllowed(s, limit), true
 		}
-		dot := strings.Index(s, ".")
-		if dot < 0 {
+		_, rightOfDot, ok := strings.Cut(s, ".")
+		if !ok {
 			return nil, false
 		}
-		s = s[dot+1:]
+		s = rightOfDot
 	}
 }
 
